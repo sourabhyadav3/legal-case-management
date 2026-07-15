@@ -7,6 +7,8 @@ import { useToast, ToastContainer, Modal, Field, Input, Select, Textarea } from 
 import logoImg from './assets/WhatsApp Image 2026-04-13 at 11.01.36 AM-Photoroom.png';
 import justiceBg from './assets/lady_justice_login_bg_1777101771752.png';
 import api from './services/api';
+import OutlookEventComposer from './components/OutlookEventComposer.jsx';
+import EmailComposeModal from './components/EmailComposeModal.jsx';
 
 // Admin Pages
 import { AdminDashboard, ClientsPage, ClientDetailPage, CasesPage, CaseDetailPage, CalendarPage, DocumentsPage, BillingPage, EmailPage, AIPage, UsersPage, SettingsPage, TemplateLibrary } from './pages/AdminPages.jsx';
@@ -33,6 +35,7 @@ function LoginScreen({ onLogin }) {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [showAdminContact, setShowAdminContact] = useState(false);
 
 
 
@@ -138,57 +141,87 @@ function LoginScreen({ onLogin }) {
               </div>
             )}
 
-            <div className="space-y-8 mb-12 relative z-10">
-              <div className="space-y-3">
-                <label className="block text-[11px] font-900 text-white/80 uppercase tracking-[0.2em] ml-2">Email Identity</label>
-                <div className="relative group/input">
-                  <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within/input:text-[#38bdf8] transition-colors">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+            <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="relative z-10">
+              <div className="space-y-8 mb-12">
+                <div className="space-y-3">
+                  <label className="block text-[11px] font-900 text-white/80 uppercase tracking-[0.2em] ml-2">Email Identity</label>
+                  <div className="relative group/input">
+                    <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within/input:text-[#38bdf8] transition-colors">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" /></svg>
+                    </div>
+                    <input value={email} onChange={e => setEmail(e.target.value)}
+                      className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-14 pr-5 py-5 text-white text-[16px] outline-none focus:border-[#38bdf8] focus:ring-4 focus:ring-[#38bdf8]/10 transition-all font-medium placeholder:text-slate-600 shadow-inner"
+                      placeholder="Enter your credential email" />
                   </div>
-                  <input value={email} onChange={e => setEmail(e.target.value)}
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-14 pr-5 py-5 text-white text-[16px] outline-none focus:border-[#38bdf8] focus:ring-4 focus:ring-[#38bdf8]/10 transition-all font-medium placeholder:text-slate-600 shadow-inner"
-                    placeholder="Enter your credential email" />
                 </div>
-              </div>
-              
-              <div className="space-y-3">
-                <label className="block text-[11px] font-900 text-white/80 uppercase tracking-[0.2em] ml-2">Secure Credential</label>
-                <div className="relative group/input">
-                  <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within/input:text-[#38bdf8] transition-colors">
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                
+                <div className="space-y-3">
+                  <label className="block text-[11px] font-900 text-white/80 uppercase tracking-[0.2em] ml-2">Secure Credential</label>
+                  <div className="relative group/input">
+                    <div className="absolute left-5 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within/input:text-[#38bdf8] transition-colors">
+                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+                    </div>
+                    <input type={showPass ? "text" : "password"} value={pass} onChange={e => setPass(e.target.value)}
+                      className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-14 pr-14 py-5 text-white text-[16px] outline-none focus:border-[#38bdf8] focus:ring-4 focus:ring-[#38bdf8]/10 transition-all font-medium placeholder:text-slate-600 shadow-inner"
+                      placeholder="••••••••" />
+                    <button type="button" onClick={() => setShowPass(!showPass)} className={`absolute right-5 top-1/2 -translate-y-1/2 transition-colors ${showPass ? 'text-[#38bdf8]' : 'text-slate-500 hover:text-white'}`}>
+                      {showPass ? (
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88L4.22 4.22m13.88 13.88l-1.42-1.42m1.42-1.42a10.02 10.02 0 001.383-2.31c-1.274-4.057-5.064-7-9.542-7-1.144 0-2.235.19-3.25.54m0 0l-1.42-1.42" /></svg>
+                      ) : (
+                        <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
+                      )}
+                    </button>
                   </div>
-                  <input type={showPass ? "text" : "password"} value={pass} onChange={e => setPass(e.target.value)}
-                    className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-14 pr-14 py-5 text-white text-[16px] outline-none focus:border-[#38bdf8] focus:ring-4 focus:ring-[#38bdf8]/10 transition-all font-medium placeholder:text-slate-600 shadow-inner"
-                    placeholder="••••••••" />
-                  <button onClick={() => setShowPass(!showPass)} className={`absolute right-5 top-1/2 -translate-y-1/2 transition-colors ${showPass ? 'text-[#38bdf8]' : 'text-slate-500 hover:text-white'}`}>
-                    {showPass ? (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88L4.22 4.22m13.88 13.88l-1.42-1.42m1.42-1.42a10.02 10.02 0 001.383-2.31c-1.274-4.057-5.064-7-9.542-7-1.144 0-2.235.19-3.25.54m0 0l-1.42-1.42" /></svg>
-                    ) : (
-                      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" /></svg>
-                    )}
-                  </button>
+                </div>
+
+                <div className="flex items-center justify-between px-2">
+                  <label className="flex items-center gap-3 text-[13px] text-white/80 font-600 cursor-pointer group">
+                    <input type="checkbox" defaultChecked className="w-4.5 h-4.5 rounded-[6px] border-white/10 bg-white/5 text-[#0057c7] focus:ring-[#0057c7]/50" />
+                    Remember this device
+                  </label>
+                  <button type="button" onClick={() => setShowAdminContact(true)} className="text-[13px] text-[#38bdf8] font-800 hover:text-white transition-colors">Forgot Password?</button>
                 </div>
               </div>
 
-              <div className="flex items-center justify-between px-2">
-                <label className="flex items-center gap-3 text-[13px] text-white/80 font-600 cursor-pointer group">
-                  <input type="checkbox" defaultChecked className="w-4.5 h-4.5 rounded-[6px] border-white/10 bg-white/5 text-[#0057c7] focus:ring-[#0057c7]/50" />
-                  Remember this device
-                </label>
-                <button className="text-[13px] text-[#38bdf8] font-800 hover:text-white transition-colors">Forgot Password?</button>
-              </div>
-            </div>
-
-            <button onClick={handleSubmit} disabled={isLoading}
-              className="w-full py-5 bg-[#0057c7] text-white font-900 uppercase tracking-[0.3em] rounded-2xl text-[15px] hover:bg-[#004bb1] hover:shadow-2xl hover:shadow-[#0057c7]/30 hover:-translate-y-1 active:translate-y-0 active:scale-[0.98] transition-all duration-300 disabled:opacity-50 relative z-10 shadow-lg">
-              {isLoading ? 'Synchronizing...' : 'Enter Platform'}
-            </button>
+              <button type="submit" disabled={isLoading}
+                className="w-full py-5 bg-[#0057c7] text-white font-900 uppercase tracking-[0.3em] rounded-2xl text-[15px] hover:bg-[#004bb1] hover:shadow-2xl hover:shadow-[#0057c7]/30 hover:-translate-y-1 active:translate-y-0 active:scale-[0.98] transition-all duration-300 disabled:opacity-50 relative z-10 shadow-lg">
+                {isLoading ? 'Synchronizing...' : 'Enter Platform'}
+              </button>
+            </form>
           </div>
 
           <p className="text-center text-[14px] text-slate-500 font-600">
-            Internal Access Only. <span className="text-[#C9A24A] font-800 cursor-pointer hover:text-white transition-colors ml-1">Contact Systems Admin</span>
+            Internal Access Only. <span onClick={() => setShowAdminContact(true)} className="text-[#C9A24A] font-800 cursor-pointer hover:text-white transition-colors ml-1">Contact Systems Admin</span>
           </p>
         </div>
+
+        {showAdminContact && (
+          <div className="absolute inset-0 z-50 bg-[#0a0f1a]/80 backdrop-blur-md flex items-center justify-center p-4 sm:p-8 animate-fade-in">
+            <div className="bg-white/[0.05] border border-white/10 p-6 sm:p-8 rounded-3xl max-w-md w-full text-center space-y-4 sm:space-y-6 shadow-2xl relative overflow-hidden">
+              <div className="absolute top-0 right-0 w-32 h-32 bg-[#C9A24A]/10 rounded-full -mr-16 -mt-16 blur-xl" />
+              <div className="absolute bottom-0 left-0 w-32 h-32 bg-[#0057c7]/10 rounded-full -ml-16 -mb-16 blur-xl" />
+              
+              <div className="w-12 h-12 sm:w-16 sm:h-16 bg-[#C9A24A]/20 rounded-2xl flex items-center justify-center mx-auto mb-2 sm:mb-4 relative z-10 border border-[#C9A24A]/30">
+                <svg className="w-6 h-6 sm:w-8 sm:h-8 text-[#C9A24A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+                </svg>
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-serif text-white relative z-10 tracking-tight">Security Protocol</h3>
+              <p className="text-slate-300 text-xs sm:text-sm leading-relaxed relative z-10">
+                For security compliance, password resets must be authorized by the Systems Administrator. 
+                Please contact IT support to receive a temporary credential.
+              </p>
+              <div className="pt-4 sm:pt-6 space-y-3 relative z-10">
+                <a href="mailto:info@victoriatulsidaslaw.com?subject=Password%20Reset%20Request" className="block w-full py-3 sm:py-4 bg-[#0057c7] text-white rounded-xl font-bold uppercase tracking-wider text-xs sm:text-sm hover:bg-[#004bb1] transition-all shadow-lg shadow-[#0057c7]/20">
+                  Email Administrator
+                </a>
+                <button type="button" onClick={() => setShowAdminContact(false)} className="block w-full py-3 sm:py-4 bg-transparent border border-white/10 text-white rounded-xl font-bold uppercase tracking-wider text-xs sm:text-sm hover:bg-white/5 transition-all">
+                  Return to Gateway
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="absolute bottom-10 left-0 w-full text-center opacity-40">
           <p className="text-[10px] font-900 text-slate-600 uppercase tracking-[0.4em]">
@@ -440,6 +473,7 @@ async function defaultModalSubmit(type, modalData, values, { role, user, toast, 
       await api.matters.update(idInt, {
         title: values.title,
         opposing_party_name: values.opposingParty === 'Other' ? values.custom_opposing_party : (values.opposingParty || null),
+        assigned_lawyer_id: values.assigned_lawyer_id ? parseInt(values.assigned_lawyer_id, 10) : undefined,
         status: apiStatus,
         matter_type: practice,
         practice_area: practice,
@@ -953,6 +987,182 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
   const formRef = useRef(null);
   const [selectedFiles, setSelectedFiles] = useState([]);
   const fileInputRef = useRef(null);
+
+  const [uploadQueue, setUploadQueue] = useState([]);
+  const [isUploadingQueue, setIsUploadingQueue] = useState(false);
+  const abortControllersRef = useRef({});
+
+  const filesInputRef = useRef(null);
+  const folderInputRef = useRef(null);
+
+  const parseDroppedItems = async (dataTransfer) => {
+    const files = [];
+    const entries = [];
+    
+    if (dataTransfer.items) {
+      for (let i = 0; i < dataTransfer.items.length; i++) {
+        const item = dataTransfer.items[i];
+        if (item.kind === 'file') {
+          const entry = typeof item.webkitGetAsEntry === 'function' ? item.webkitGetAsEntry() : null;
+          if (entry) {
+            entries.push(entry);
+          }
+        }
+      }
+    } else if (dataTransfer.files) {
+      return Array.from(dataTransfer.files);
+    }
+
+    const traverseEntry = async (entry, relativePath = "") => {
+      if (entry.isFile) {
+        const file = await new Promise((resolve, reject) => {
+          entry.file(resolve, reject);
+        });
+        const pathValue = relativePath ? `${relativePath}/${file.name}` : file.name;
+        Object.defineProperty(file, 'webkitRelativePath', {
+          value: pathValue,
+          configurable: true,
+          writable: true
+        });
+        files.push(file);
+      } else if (entry.isDirectory) {
+        const reader = entry.createReader();
+        const readAllEntries = async () => {
+          let allEntries = [];
+          const readBatch = async () => {
+            const results = await new Promise((resolve, reject) => {
+              reader.readEntries(resolve, reject);
+            });
+            if (results.length > 0) {
+              allEntries = allEntries.concat(results);
+              await readBatch();
+            }
+          };
+          await readBatch();
+          return allEntries;
+        };
+        const childEntries = await readAllEntries();
+        const currentPath = relativePath ? `${relativePath}/${entry.name}` : entry.name;
+        for (const child of childEntries) {
+          await traverseEntry(child, currentPath);
+        }
+      }
+    };
+
+    for (const entry of entries) {
+      await traverseEntry(entry);
+    }
+    return files;
+  };
+
+  const handleFilesSelection = (files) => {
+    setSelectedFiles(prev => [...prev, ...files]);
+  };
+
+  const uploadSingleFile = async (item, matterId, category, visibility, uid) => {
+    const controller = new AbortController();
+    abortControllersRef.current[item.id] = controller;
+    
+    const form = new FormData();
+    form.append('file', item.file);
+    form.append('matter_id', String(matterId));
+    form.append('category', category);
+    form.append('visibility', visibility);
+    form.append('uploaded_by_user_id', String(uid));
+    
+    let folder_path = null;
+    if (item.relativePath) {
+      const parts = item.relativePath.split('/');
+      if (parts.length > 1) {
+        folder_path = parts.slice(0, -1).join('/');
+      }
+    }
+    if (folder_path) {
+      form.append('folder_path', folder_path);
+    }
+    
+    try {
+      await api.documents.create(form, {
+        signal: controller.signal,
+        onUploadProgress: (progressEvent) => {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+          setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, progress: percentCompleted } : q));
+        }
+      });
+      
+      setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'completed', progress: 100 } : q));
+    } catch (err) {
+      if (controller.signal.aborted) {
+        setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'failed', error: 'Upload cancelled.' } : q));
+      } else {
+        setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'failed', error: err.response?.data?.message || err.message } : q));
+      }
+      throw err;
+    } finally {
+      delete abortControllersRef.current[item.id];
+    }
+  };
+
+  const startQueueUpload = async (filesList, matterId, category, visibility, uid) => {
+    const initialQueue = filesList.map((file, idx) => ({
+      id: `${Date.now()}_${idx}_${file.name}`,
+      file,
+      name: file.name,
+      relativePath: file.webkitRelativePath || file.name,
+      size: file.size,
+      progress: 0,
+      status: 'pending',
+      error: null
+    }));
+    
+    setUploadQueue(initialQueue);
+    
+    const pending = [...initialQueue];
+    const active = [];
+    const maxConcurrency = 3;
+    
+    const runNext = async () => {
+      if (pending.length === 0 && active.length === 0) {
+        return;
+      }
+      
+      while (pending.length > 0 && active.length < maxConcurrency) {
+        const item = pending.shift();
+        active.push(item);
+        
+        setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'uploading' } : q));
+        
+        uploadSingleFile(item, matterId, category, visibility, uid)
+          .then(() => {
+            active.splice(active.indexOf(item), 1);
+            runNext();
+          })
+          .catch(() => {
+            active.splice(active.indexOf(item), 1);
+            runNext();
+          });
+      }
+    };
+    
+    runNext();
+  };
+
+  const cancelAllQueue = () => {
+    Object.values(abortControllersRef.current).forEach(c => c.abort());
+    setUploadQueue(prev => prev.map(q => 
+      q.status === 'pending' || q.status === 'uploading' 
+        ? { ...q, status: 'failed', error: 'Cancelled' } 
+        : q
+    ));
+  };
+
+  const retryFailedItem = (item, matterId, category, visibility, uid) => {
+    setUploadQueue(prev => prev.map(q => q.id === item.id ? { ...q, status: 'pending', progress: 0, error: null } : q));
+    uploadSingleFile(item, matterId, category, visibility, uid).catch(() => {});
+  };
+
+  const [showDeleteEventConfirm, setShowDeleteEventConfirm] = useState(false);
+  const [eventToDelete, setEventToDelete] = useState(null);
 
   useEffect(() => {
     if (formRef.current) setIsValid(formRef.current.checkValidity());
@@ -1560,53 +1770,232 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
     },
     'add-document': {
       title: 'Upload Document(s)', wide: false,
-      body: <>
-        <p className="text-[12px] text-slate-500 mb-3">Select files or a folder to upload. Folder structures will be preserved.</p>
-        <div className="mb-3 flex items-center justify-between">
-          <label className="text-[12px] font-600 text-slate-700 flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" name="isFolderUpload" onChange={(e) => {
-              const input = document.querySelector('input[name="file"]');
-              if (input) {
-                if (e.target.checked) {
-                  input.setAttribute('webkitdirectory', '');
-                  input.setAttribute('directory', '');
-                } else {
-                  input.removeAttribute('webkitdirectory');
-                  input.removeAttribute('directory');
-                }
+      body: isUploadingQueue ? (
+        <div className="space-y-4 text-white">
+          <div className="bg-white/[0.02] border border-white/5 p-4 rounded-2xl">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-[13px] font-800">Upload Queue Progress</span>
+              <span className="text-[12px] font-700 text-[#38bdf8]">
+                {uploadQueue.filter(q => q.status === 'completed').length} / {uploadQueue.length} files
+              </span>
+            </div>
+            
+            {(() => {
+              const total = uploadQueue.length || 1;
+              const done = uploadQueue.filter(q => q.status === 'completed').length;
+              const failed = uploadQueue.filter(q => q.status === 'failed').length;
+              const percent = Math.round((done / total) * 100);
+              return (
+                <div>
+                  <div className="w-full bg-white/5 h-2 rounded-full overflow-hidden">
+                    <div className="bg-[#0057c7] h-full transition-all duration-300" style={{ width: `${percent}%` }} />
+                  </div>
+                  <div className="flex justify-between text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest mt-2">
+                    <span>Overall: {percent}%</span>
+                    {failed > 0 && <span className="text-red-400 font-bold">{failed} Failed</span>}
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+
+          <div className="flex gap-2">
+            {uploadQueue.some(q => q.status === 'pending' || q.status === 'uploading') && (
+              <button
+                type="button"
+                onClick={cancelAllQueue}
+                className="btn btn-secondary border-red-500/10 text-red-400 hover:bg-red-500/10 hover:text-red-300 text-[11px] px-3 h-8 uppercase tracking-wider"
+              >
+                Cancel Remaining
+              </button>
+            )}
+            {uploadQueue.some(q => q.status === 'failed') && (
+              <button
+                type="button"
+                onClick={() => {
+                  if (formRef.current) {
+                    const fd = new FormData(formRef.current);
+                    const values = Object.fromEntries(fd.entries());
+                    const category = values.docCategory === 'other' ? (values.custom_doc_category || '').trim() : (values.docCategory || 'General');
+                    const visibility = role === 'lawyer' ? 'client_shared' : role === 'client' ? 'client_visible' : 'internal';
+                    const failedItems = uploadQueue.filter(q => q.status === 'failed');
+                    failedItems.forEach(item => {
+                      retryFailedItem(item, values.matterId || data?.matterId, category, visibility, user.id);
+                    });
+                  }
+                }}
+                className="btn btn-primary text-[11px] px-3 h-8 uppercase tracking-wider"
+              >
+                Retry All Failed
+              </button>
+            )}
+          </div>
+
+          <div className="max-h-[220px] overflow-y-auto border border-white/5 bg-white/[0.01] rounded-2xl p-3 space-y-2 custom-scrollbar">
+            {uploadQueue.map(item => (
+              <div key={item.id} className="flex justify-between items-center text-[12px] bg-white/[0.01] border border-white/5 p-2.5 rounded-xl">
+                <div className="flex-1 min-w-0 pr-3">
+                  <p className="text-[12px] font-700 text-white truncate" title={item.relativePath}>{item.relativePath}</p>
+                  {item.status === 'uploading' && (
+                    <div className="w-full bg-white/5 h-1 rounded-full overflow-hidden mt-1.5">
+                      <div className="bg-[#38bdf8] h-full transition-all" style={{ width: `${item.progress}%` }} />
+                    </div>
+                  )}
+                  {item.error && (
+                    <p className="text-[10px] text-red-400 mt-0.5 truncate">{item.error}</p>
+                  )}
+                </div>
+                <div className="flex items-center gap-2.5 flex-shrink-0">
+                  <span className={`text-[10px] font-900 uppercase tracking-wider ${
+                    item.status === 'completed' ? 'text-emerald-400' :
+                    item.status === 'failed' ? 'text-red-400' :
+                    item.status === 'uploading' ? 'text-[#38bdf8] animate-pulse' : 'text-[#8a94a6]'
+                  }`}>
+                    {item.status}
+                  </span>
+                  {item.status === 'failed' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (formRef.current) {
+                          const fd = new FormData(formRef.current);
+                          const values = Object.fromEntries(fd.entries());
+                          const category = values.docCategory === 'other' ? (values.custom_doc_category || '').trim() : (values.docCategory || 'General');
+                          const visibility = role === 'lawyer' ? 'client_shared' : role === 'client' ? 'client_visible' : 'internal';
+                          retryFailedItem(item, values.matterId || data?.matterId, category, visibility, user.id);
+                        }
+                      }}
+                      className="text-[#38bdf8] hover:underline text-[10px] font-extrabold uppercase tracking-wider"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  {(item.status === 'pending' || item.status === 'uploading') && (
+                    <button
+                      type="button"
+                      onClick={() => abortControllersRef.current[item.id]?.abort()}
+                      className="text-red-400 hover:underline text-[10px] font-extrabold uppercase tracking-wider"
+                    >
+                      Cancel
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <>
+          <p className="text-[12px] text-slate-500 mb-3">Select files or a folder to upload. Folder structures will be preserved.</p>
+          
+          <div 
+            className="p-8 border-2 border-dashed border-white/10 rounded-2xl bg-white/[0.01] hover:bg-white/[0.03] transition-all text-center flex flex-col items-center justify-center gap-3 cursor-pointer group mb-4"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDrop={async (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const files = await parseDroppedItems(e.dataTransfer);
+              if (files.length > 0) {
+                handleFilesSelection(files);
               }
-            }} className="w-4 h-4 rounded text-primary-600 focus:ring-primary-500" />
-            Upload Entire Folder
-          </label>
-        </div>
-        <div className="mb-3">
-          <Field label="Attach File(s) or Folder">
-            <input name="file" type="file" multiple className="form-input" />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3 mb-3">
-          <Field label="Related Matter" required><Select name="matterId" required defaultValue={data?.matterId || ''}><option value="">Select matter...</option>{matterRows.map((m) => <option key={m.id} value={m.id}>{m.matter_number}</option>)}</Select></Field>
-          <Field label="Document Category">
-            <Select name="docCategory" defaultValue={data?.docCategory || 'General'}>
-              <option value="General">General</option>
-              <option value="Complaint">Complaint</option>
-              <option value="Evidence">Evidence</option>
-              <option value="Contract">Contract</option>
-              <option value="Court order">Court order</option>
-              {documentCategories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
-              {(lookups?.folders || []).map(f => <option key={f.name} value={f.name}>{f.name}</option>)}
-              <option value="other">Other...</option>
-            </Select>
-          </Field>
-        </div>
-        {formState.docCategory === 'other' && (
-          <div className="mb-3">
-            <Field label="Custom Document Category" required>
-              <Input name="custom_doc_category" placeholder="E.g., Affidavits" required />
+            }}
+          >
+            <div className="w-12 h-12 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-[#8a94a6] group-hover:text-[#38bdf8] group-hover:scale-110 transition-all">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+            </div>
+            <div>
+              <p className="text-[13px] text-white font-800">Drag & drop files or folders here</p>
+              <p className="text-[11px] text-[#8a94a6] mt-1">or select from your computer</p>
+            </div>
+            <div className="flex gap-2.5 mt-2">
+              <button
+                type="button"
+                onClick={() => filesInputRef.current?.click()}
+                className="btn btn-secondary text-[11px] px-3.5 h-8 font-800 uppercase tracking-wider"
+              >
+                Upload Files
+              </button>
+              <button
+                type="button"
+                onClick={() => folderInputRef.current?.click()}
+                className="btn btn-secondary text-[11px] px-3.5 h-8 font-800 uppercase tracking-wider"
+              >
+                Upload Folder
+              </button>
+            </div>
+            <input
+              ref={filesInputRef}
+              type="file"
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  handleFilesSelection(Array.from(e.target.files));
+                }
+              }}
+            />
+            <input
+              ref={folderInputRef}
+              type="file"
+              webkitdirectory=""
+              directory=""
+              multiple
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  handleFilesSelection(Array.from(e.target.files));
+                }
+              }}
+            />
+          </div>
+
+          {selectedFiles.length > 0 && (
+            <div className="mb-4 max-h-[140px] overflow-y-auto border border-white/5 bg-white/[0.01] rounded-2xl p-3 space-y-1.5 custom-scrollbar">
+              <p className="text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest mb-1.5">Selected Items ({selectedFiles.length})</p>
+              {selectedFiles.map((file, idx) => (
+                <div key={idx} className="flex justify-between items-center text-[12px] text-white/80 bg-white/[0.01] border border-white/5 px-2.5 py-1.5 rounded-xl">
+                  <span className="truncate max-w-[300px]">
+                    📎 {file.webkitRelativePath || file.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFiles(prev => prev.filter((_, i) => i !== idx))}
+                    className="text-red-400 hover:text-red-300 ml-2 font-bold text-[11px] uppercase tracking-wider"
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 mb-3">
+            <Field label="Related Matter" required><Select name="matterId" required defaultValue={data?.matterId || ''}><option value="">Select matter...</option>{matterRows.map((m) => <option key={m.id} value={m.id}>{m.matter_number}</option>)}</Select></Field>
+            <Field label="Document Category">
+              <Select name="docCategory" defaultValue={data?.docCategory || 'General'}>
+                <option value="General">General</option>
+                <option value="Complaint">Complaint</option>
+                <option value="Evidence">Evidence</option>
+                <option value="Contract">Contract</option>
+                <option value="Court order">Court order</option>
+                {documentCategories.map(cat => <option key={cat.id} value={cat.name}>{cat.name}</option>)}
+                {(lookups?.folders || []).map(f => <option key={f.name} value={f.name}>{f.name}</option>)}
+                <option value="other">Other...</option>
+              </Select>
             </Field>
           </div>
-        )}
-      </>,
+          {formState.docCategory === 'other' && (
+            <div className="mb-3">
+              <Field label="Custom Document Category" required>
+                <Input name="custom_doc_category" placeholder="E.g., Affidavits" required />
+              </Field>
+            </div>
+          )}
+        </>
+      ),
       onSave: null,
     },
     'add-folder': {
@@ -1857,6 +2246,16 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
       title: data ? `Edit Matter: ${data.id}` : 'Edit Matter', wide: false,
       body: <>
         <div className="mb-3"><Field label="Matter Title" required><Input name="title" defaultValue={data ? data.title : ''} required /></Field></div>
+        {(role === 'admin' || role === 'lawyer') && (
+          <div className="mb-3">
+            <Field label="Assigned Lawyer">
+              <Select name="assigned_lawyer_id" defaultValue={data ? data.assigned_lawyer_id : ''}>
+                <option value="">Select lawyer...</option>
+                {lawyerRows.map((u) => <option key={u.id} value={u.user_id || u.id}>{u.full_name || u.display_name}</option>)}
+              </Select>
+            </Field>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 mb-3">
           <Field label="Status" required>
             <Select name="status" defaultValue={data ? data.status : 'active'} required>
@@ -2256,6 +2655,8 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
 
           <div className="space-y-2 px-1">
             <h4 className="text-[18px] font-900 text-white tracking-tighter leading-snug">{data?.title}</h4>
+            
+            {/* Matter badge */}
             {data?.matter_number && (
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-900 text-[#38bdf8] bg-[#0057c7]/10 border border-[#0057c7]/20 px-3 py-1 rounded-lg uppercase tracking-[0.15em]">
@@ -2266,15 +2667,72 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
                 )}
               </div>
             )}
+
+            {/* Categories pills */}
+            {data?.categories && (() => {
+              try {
+                const cats = typeof data.categories === 'string' ? JSON.parse(data.categories) : data.categories;
+                if (Array.isArray(cats) && cats.length > 0) {
+                  return (
+                    <div className="flex flex-wrap gap-1.5 pt-1">
+                      {cats.map(c => (
+                        <span key={c} className="text-[9px] font-900 bg-white/5 border border-white/10 px-2.5 py-0.5 rounded-full text-white/80 tracking-wider">
+                          🏷️ {c}
+                        </span>
+                      ))}
+                    </div>
+                  );
+                }
+              } catch (e) {
+                console.error(e);
+              }
+              return null;
+            })()}
           </div>
+
+          {/* Location field */}
+          {data?.location && (
+            <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 flex items-center gap-2.5">
+              <span className="text-[16px] text-white/40">📍</span>
+              <div>
+                <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-0.5">Location</p>
+                <p className="text-[13px] font-600 text-white">{data.location}</p>
+              </div>
+            </div>
+          )}
 
           {data?.description && (
             <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5 relative group">
               <div className="absolute top-0 left-0 w-1 h-full bg-[#0057c7]/20 group-hover:bg-[#38bdf8]/40 transition-colors" />
               <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-3 opacity-60">Intelligence Brief / Notes</p>
-              <p className="text-[14px] text-[#b8c2d1] font-500 leading-relaxed whitespace-pre-wrap">{data.description}</p>
+              <div 
+                className="text-[14px] text-[#b8c2d1] font-500 leading-relaxed custom-editor break-words whitespace-pre-wrap overflow-hidden"
+                style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                dangerouslySetInnerHTML={{ __html: data.description }}
+              />
             </div>
           )}
+
+          {/* Busy status and Importance Grid */}
+          <div className="grid grid-cols-2 gap-4">
+            {data?.busy_status && (
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-colors">
+                <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-1 opacity-60">Show As</p>
+                <div className="flex items-center gap-2">
+                  <span className={`w-1.5 h-1.5 rounded-full ${data.busy_status === 'free' ? 'bg-emerald-500' : data.busy_status === 'tentative' ? 'bg-amber-400' : 'bg-red-500'}`} />
+                  <p className="text-[13px] font-600 text-white capitalize">{data.busy_status}</p>
+                </div>
+              </div>
+            )}
+            {data?.importance && (
+              <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 hover:bg-white/[0.04] transition-colors">
+                <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-1 opacity-60">Importance</p>
+                <p className="text-[13px] font-600 text-white capitalize">
+                  {data.importance === 'high' ? '🔴 High' : data.importance === 'low' ? '🔵 Low' : '⚪ Normal'}
+                </p>
+              </div>
+            )}
+          </div>
 
           <div className="grid grid-cols-2 gap-4">
             <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative group hover:bg-white/[0.04] transition-colors">
@@ -2287,14 +2745,47 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
               <div className="p-4 rounded-xl bg-white/[0.02] border border-white/5 relative group hover:bg-white/[0.04] transition-colors">
                 <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-1 opacity-60">Linked Task Status</p>
                 <div className="flex items-center gap-2">
-                  <span className={`w-1.5 h-1.5 rounded-full ${data?.create_task ? 'bg-[#38bdf8]' : 'bg-[#8a94a6]'}`} />
+                  <span className="w-1.5 h-1.5 rounded-full bg-[#38bdf8]" />
                   <p className="text-[13px] font-600 text-white">
-                    {data?.create_task ? 'High Priority Generated' : 'Not Generated'}
+                    High Priority Generated
                   </p>
                 </div>
               </div>
             )}
           </div>
+
+          {/* Attachments Section */}
+          {data?.attachments && (() => {
+            try {
+              const atts = typeof data.attachments === 'string' ? JSON.parse(data.attachments) : data.attachments;
+              if (Array.isArray(atts) && atts.length > 0) {
+                return (
+                  <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
+                    <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] mb-3 opacity-60">Attachments ({atts.length})</p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {atts.map(att => (
+                        <div key={att.id || att.name} className="flex items-center justify-between p-2.5 border border-white/5 bg-white/[0.01] rounded-xl text-[12px] text-white">
+                          <span className="truncate max-w-[180px] font-semibold text-white/80">📎 {att.name}</span>
+                          <a 
+                            href={att.url} 
+                            download={att.name} 
+                            target="_blank" 
+                            rel="noreferrer"
+                            className="text-[#38bdf8] hover:underline text-[11px] font-bold"
+                          >
+                            Download
+                          </a>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+            } catch (e) {
+              console.error(e);
+            }
+            return null;
+          })()}
 
           {data?.attendees && data.attendees.length > 0 && (
             <div className="p-5 rounded-2xl bg-white/[0.02] border border-white/5">
@@ -2333,10 +2824,38 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
           )}
 
           <div className="pt-4 flex flex-col gap-3">
+            {role !== 'client' && (
+              <div className="flex gap-3">
+                <button
+                  onClick={() => {
+                    onClose();
+                    openModal('add-event', data, onSave);
+                  }}
+                  className="flex-1 btn btn-primary justify-center h-12 text-[11px] font-900 uppercase tracking-widest shadow-[#0057c7]/20 active:scale-[0.98] transition-transform"
+                >
+                  Edit Event Details
+                </button>
+                <button
+                  onClick={async () => {
+                    const eventId = data?.raw_id || data?.id;
+                    if (eventId) {
+                      setEventToDelete(eventId);
+                      setShowDeleteEventConfirm(true);
+                    } else {
+                      toast('This event cannot be deleted.', 'info');
+                    }
+                  }}
+                  className="flex-1 btn bg-red-950/20 text-red-400 hover:bg-red-900/30 border border-red-500/10 justify-center h-12 text-[11px] font-900 uppercase tracking-widest active:scale-[0.98] transition-transform"
+                >
+                  Delete Event
+                </button>
+              </div>
+            )}
+
             {data?.type === 'matter' && data?.matter_id && (
               <button
                 onClick={() => { onClose(); navigate(role === 'admin' ? `/admin/matters/${data.matter_id}` : `/lawyer/matters/${data.matter_id}`); }}
-                className="btn btn-primary w-full justify-center h-12 text-[11px] font-900 uppercase tracking-widest shadow-[#0057c7]/20 active:scale-[0.98] transition-transform"
+                className="btn btn-secondary w-full justify-center h-12 text-[11px] font-900 uppercase tracking-widest border-white/10 hover:bg-white/5 active:scale-[0.98] transition-transform"
               >
                 Access Matter Workspace →
               </button>
@@ -2599,9 +3118,10 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
   const m = modals[type];
   if (!m) return null;
 
+  const isQueueFinished = isUploadingQueue && uploadQueue.length > 0 && uploadQueue.every(q => q.status === 'completed' || q.status === 'failed');
   const primaryLabel =
     type === 'compose-email' ? 'Send Email'
-      : type === 'add-document' ? 'Upload'
+      : type === 'add-document' ? (isUploadingQueue ? 'Done' : 'Upload')
         : type === 'view-invoice' ? 'Acknowledge'
           : type === 'view-event' ? 'Acknowledge'
             : type === 'browse-templates' ? 'Close'
@@ -2609,6 +3129,37 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
   const handlePrimary = async () => {
     if (type === 'view-invoice') {
       onClose();
+      return;
+    }
+    if (type === 'add-document') {
+      if (isUploadingQueue) {
+        onClose();
+        window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+        return;
+      }
+      if (formRef.current && !formRef.current.checkValidity()) {
+        formRef.current.reportValidity?.();
+        return;
+      }
+      const fd = new FormData(formRef.current);
+      const values = Object.fromEntries(fd.entries());
+      const category = values.docCategory === 'other'
+        ? (values.custom_doc_category || '').trim()
+        : (values.docCategory || 'General');
+      const visibility = role === 'lawyer' ? 'client_shared' : role === 'client' ? 'client_visible' : 'internal';
+      const matterId = parseInt(String(values.matterId || data?.matterId || ''), 10);
+      
+      if (!Number.isFinite(matterId)) {
+        toast('Select a matter.', 'error');
+        return;
+      }
+      if (selectedFiles.length === 0) {
+        toast('Please select files or a folder to upload.', 'error');
+        return;
+      }
+      
+      setIsUploadingQueue(true);
+      startQueueUpload(selectedFiles, matterId, category, visibility, user.id);
       return;
     }
     const skipValidity = ['apply-template', 'conflict-check'].includes(type);
@@ -2642,31 +3193,83 @@ function AppModal({ type, data, onClose, toast, onSave, navigate, role, user, lo
     }
   };
 
-  const primaryDisabled = type === 'view-invoice' ? saving : (!isValid || saving);
+  const primaryDisabled = 
+    type === 'view-invoice' ? saving 
+      : type === 'add-document' ? (isUploadingQueue ? !isQueueFinished : selectedFiles.length === 0 || saving)
+        : (!isValid || saving);
 
   return (
-    <Modal title={m.title} onClose={onClose} wide={m.wide}
-      footer={
-        <>
-          <button type="button" onClick={onClose} className="btn btn-secondary" disabled={saving}>
-            {type === 'preview-document' ? 'Close' : 'Cancel'}
-          </button>
-          {type !== 'preview-document' && (
-            <button
-              type="button"
-              onClick={handlePrimary}
-              disabled={primaryDisabled}
-              className={`btn btn-primary transition-all ${primaryDisabled ? 'opacity-50 cursor-not-allowed hover:translate-y-0 shadow-none' : ''}`}
-            >
-              {saving && type !== 'view-invoice' ? 'Saving…' : primaryLabel}
+    <>
+      <Modal title={m.title} onClose={onClose} wide={m.wide}
+        footer={
+          <>
+            <button type="button" onClick={onClose} className="btn btn-secondary" disabled={saving || (type === 'add-document' && isUploadingQueue && !isQueueFinished)}>
+              {type === 'preview-document' ? 'Close' : 'Cancel'}
             </button>
-          )}
-        </>
-      }>
-      <form ref={formRef} className="[&_.grid-cols-2]:grid-cols-1 sm:[&_.grid-cols-2]:grid-cols-2" onChange={handleChange} onSubmit={e => e.preventDefault()}>
-        {m.body}
-      </form>
-    </Modal>
+            {type !== 'preview-document' && (
+              <button
+                type="button"
+                onClick={handlePrimary}
+                disabled={primaryDisabled}
+                className={`btn btn-primary transition-all ${primaryDisabled ? 'opacity-50 cursor-not-allowed hover:translate-y-0 shadow-none' : ''}`}
+              >
+                {saving && type !== 'view-invoice' ? 'Saving…' : primaryLabel}
+              </button>
+            )}
+          </>
+        }>
+        <form ref={formRef} className="[&_.grid-cols-2]:grid-cols-1 sm:[&_.grid-cols-2]:grid-cols-2" onChange={handleChange} onSubmit={e => e.preventDefault()}>
+          {m.body}
+        </form>
+      </Modal>
+
+      {/* Custom Delete Event Confirmation Modal */}
+      {showDeleteEventConfirm && (
+        <div className="fixed inset-0 z-[350] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-[#121826] border border-white/10 rounded-3xl p-6 w-full max-w-[400px] shadow-2xl flex flex-col gap-4 text-center text-white">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-2">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </div>
+            <h3 className="text-[16px] font-800">Delete Event?</h3>
+            <p className="text-[13px] text-slate-400 leading-relaxed">
+              Are you sure you want to delete this event? This action is permanent and cannot be undone.
+            </p>
+            <div className="flex gap-3 mt-2">
+              <button
+                onClick={() => {
+                  setShowDeleteEventConfirm(false);
+                  setEventToDelete(null);
+                }}
+                className="flex-1 py-2.5 border border-white/10 hover:bg-white/5 rounded-xl text-[12px] font-bold text-white/80 transition-all active:scale-95"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={async () => {
+                  if (eventToDelete) {
+                    try {
+                      await api.calendar.remove(eventToDelete);
+                      toast('Calendar Event deleted successfully.', 'success');
+                      onClose();
+                      window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+                    } catch (e) {
+                      toast(e.message || 'Delete failed', 'error');
+                    }
+                  }
+                  setShowDeleteEventConfirm(false);
+                  setEventToDelete(null);
+                }}
+                className="flex-1 py-2.5 bg-red-600 hover:bg-red-700 rounded-xl text-[12px] font-bold text-white transition-all active:scale-95"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -2677,6 +3280,32 @@ function AppLayout({ role, user, onLogout, onSwitchRole, toast, modal, setModal,
   const [sidebarOpen, setSidebarOpen] = useState(() => window.innerWidth >= 1024);
   const [sidebarBadges, setSidebarBadges] = useState({});
   const routerNavigate = useNavigate();
+
+  // Outlook Composer States
+  const [outlookComposerOpen, setOutlookComposerOpen] = useState(false);
+  const [outlookComposerData, setOutlookComposerData] = useState(null);
+  const [outlookComposerOnSave, setOutlookComposerOnSave] = useState(null);
+
+  // Email Compose States
+  const [emailComposeOpen, setEmailComposeOpen] = useState(false);
+  const [emailComposeData, setEmailComposeData] = useState(null);
+  const [emailComposeOnSave, setEmailComposeOnSave] = useState(null);
+
+  const customOpenModal = (type, data = null, onSave = null) => {
+    if (type === 'add-event') {
+      setOutlookComposerData(data);
+      setOutlookComposerOnSave(() => onSave);
+      setOutlookComposerOpen(true);
+      return;
+    }
+    if (type === 'compose-email') {
+      setEmailComposeData(data);
+      setEmailComposeOnSave(() => onSave);
+      setEmailComposeOpen(true);
+      return;
+    }
+    setModal({ type, data, onSave });
+  };
 
   useEffect(() => {
     const onResize = () => {
@@ -2776,7 +3405,7 @@ function AppLayout({ role, user, onLogout, onSwitchRole, toast, modal, setModal,
 
         <main className="flex-1 overflow-y-auto custom-scrollbar bg-[#111520]">
           <div className="w-full px-0 sm:px-6 lg:px-10 py-4 lg:py-8">
-            <Outlet context={{ role, user, navigate, toast, openModal: (type, data, onSave) => setModal({ type, data, onSave }) }} />
+            <Outlet context={{ role, user, navigate, toast, openModal: customOpenModal }} />
           </div>
         </main>
       </div>
@@ -2792,9 +3421,40 @@ function AppLayout({ role, user, onLogout, onSwitchRole, toast, modal, setModal,
           role={role}
           user={user}
           lookups={modalLookups}
-          openModal={(type, data, onSave) => setModal({ type, data, onSave })}
+          openModal={customOpenModal}
         />
       )}
+
+      <OutlookEventComposer 
+        isOpen={outlookComposerOpen} 
+        eventData={outlookComposerData}
+        onClose={() => { setOutlookComposerOpen(false); setOutlookComposerData(null); }}
+        onSave={() => {
+          if (outlookComposerOnSave) {
+            outlookComposerOnSave();
+          } else {
+            window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+          }
+        }}
+        toast={toast}
+        lookups={modalLookups}
+      />
+
+      <EmailComposeModal
+        isOpen={emailComposeOpen}
+        onClose={() => { setEmailComposeOpen(false); setEmailComposeData(null); }}
+        onSave={() => {
+          if (emailComposeOnSave) {
+            emailComposeOnSave();
+          } else {
+            window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+          }
+        }}
+        data={emailComposeData}
+        user={user}
+        lookups={modalLookups}
+        toast={toast}
+      />
 
       <VyniusAI role={role} />
     </div>
@@ -3021,7 +3681,9 @@ export default function App() {
           setRole(activeRole);
           setIsLoggedIn(true);
         } catch (err) {
-          console.error("Session verification failed", err);
+          if (err?.status !== 401 && err?.status !== 403) {
+            console.error("Session verification failed", err);
+          }
           if (err?.status === 401 || err?.status === 403) {
             handleLogout();
           } else {

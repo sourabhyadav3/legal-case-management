@@ -93,7 +93,9 @@ async function request(endpoint, options = {}) {
       console.error(`API Error [${endpoint}]:`, wrapped);
       throw wrapped;
     }
-    console.error(`API Error [${endpoint}]:`, err);
+    if (err.status !== 401) {
+      console.error(`API Error [${endpoint}]:`, err);
+    }
     throw err;
   }
 }
@@ -303,7 +305,11 @@ export const reportsAPI = {
 export const calendarAPI = {
   list: (params) => request('/calendar', { params }),
   create: (data) => request('/calendar', { method: 'POST', body: data }),
+  update: (id, data) => request(`/calendar/${id}`, { method: 'PUT', body: data }),
+  remove: (id) => request(`/calendar/${id}`, { method: 'DELETE' }),
   acknowledge: (id) => request(`/calendar/${id}/acknowledge`, { method: 'PUT' }),
+  getOutlookStatus: () => request('/calendar/outlook/status'),
+  disconnectOutlook: () => request('/calendar/outlook/disconnect', { method: 'POST', body: {} }),
 };
 
 export const notificationsAPI = {

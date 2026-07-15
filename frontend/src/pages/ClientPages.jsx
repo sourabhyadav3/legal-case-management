@@ -253,7 +253,10 @@ export function ClientDocumentsPage({ toast }) {
   const [error, setError] = useState('');
 
   const fetchDocs = useCallback(async () => {
-    setLoading(true);
+    setDocs(prev => {
+      if (prev.length === 0) setLoading(true);
+      return prev;
+    });
     setError('');
     try {
       const res = await api.documents.list({ limit: 500 });
@@ -267,6 +270,8 @@ export function ClientDocumentsPage({ toast }) {
 
   useEffect(() => {
     fetchDocs();
+    window.addEventListener('vktori:entities-changed', fetchDocs);
+    return () => window.removeEventListener('vktori:entities-changed', fetchDocs);
   }, [fetchDocs]);
 
   const downloadDocument = async (doc) => {

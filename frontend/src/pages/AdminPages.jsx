@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useCallback } from 'react';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 import SignatureCanvas from 'react-signature-canvas';
 import { Badge, StatCard, PageHeader, Card, Table, Tr, Td, Tabs, Timeline, EmptyState, ProgressBar, FileIcon, Modal, Field, Input, Select, Textarea, Avatar, SearchInput, downloadFile } from '../components/UI.jsx';
@@ -1086,6 +1086,7 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
   const initialTab = queryParams.get('tab') || 'Overview';
   const [tab, setTab] = useState(initialTab);
   const [documentsFolderFilter, setDocumentsFolderFilter] = useState(null);
+  const [matterSubfolderPath, setMatterSubfolderPath] = useState([]);
   const [currentCase, setCurrentCase] = useState(null);
   const [apiMatter, setApiMatter] = useState(null);
   const [matterLoading, setMatterLoading] = useState(hasApiMatter);
@@ -1100,6 +1101,7 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
   const [isSubmittingReply, setIsSubmittingReply] = useState(false);
   const [expandedThread, setExpandedThread] = useState(null);
   const [expandedThreadData, setExpandedThreadData] = useState(null);
+  const [showConfirmDelete, setShowConfirmDelete] = useState(null);
   const stoppingRef = useRef(false);
   const activeTimerRef = useRef(null);
 
@@ -1110,8 +1112,30 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
   const [matterEvents, setMatterEvents] = useState([]);
   const [remoteFolders, setRemoteFolders] = useState([]);
 
+  const handleDeleteCommunication = async (commId) => {
+    try {
+      await api.request(`/communications/${commId}`, {
+        method: 'DELETE'
+      });
+      toast('Communication deleted successfully', 'success');
+      setShowConfirmDelete(null);
+      
+      // Refresh case details data
+      const res = await api.matters.get(caseId);
+      setApiMatter(res.data);
+      
+      // Sync globally
+      window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+    } catch (err) {
+      console.error(err);
+      toast('Failed to delete communication: ' + (err.response?.data?.message || err.message), 'error');
+    }
+  };
+
   const fetchData = useCallback(async () => {
-    setMatterLoading(true);
+    if (!apiMatter) {
+      setMatterLoading(true);
+    }
     setMatterError('');
     try {
       const [res, folderRes, calRes] = await Promise.all([
@@ -1355,13 +1379,49 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
       : [])
     : [];
 
-  const docsInFolder = (documentsFolderFilter
-    ? docs.filter((d) => documentFolderBucket(d.category) === documentsFolderFilter || (d.folder_path && (d.folder_path === documentsFolderFilter || d.folder_path.startsWith(documentsFolderFilter + '/'))))
-    : docs).filter(d => {
+  const rootMatterDocs = docs.filter(d => {
+    if (!documentsFolderFilter) return false;
+    return documentFolderBucket(d.category) === documentsFolderFilter;
+  });
+
+  const currentMatterPath = matterSubfolderPath.join('/');
+  const matterPrefix = currentMatterPath === "" ? "" : currentMatterPath + "/";
+
+  // Matter subfolders
+  const matterSubfolders = (() => {
+    if (!documentsFolderFilter || docSearchTerm) return [];
+    const names = [...new Set(
+      rootMatterDocs
+        .map(d => d.folder_path || "")
+        .filter(p => p !== currentMatterPath && p.startsWith(matterPrefix))
+        .map(p => p.slice(matterPrefix.length).split('/')[0])
+    )].filter(Boolean);
+
+    return names.map(name => {
+      const subPath = matterPrefix + name;
+      const count = rootMatterDocs.filter(d => {
+        const dp = d.folder_path || "";
+        return dp === subPath || dp.startsWith(subPath + '/');
+      }).length;
+      return { name, count };
+    });
+  })();
+
+  const docsInFolder = (() => {
+    let list = docs;
+    if (documentsFolderFilter) {
+      if (docSearchTerm) {
+        list = rootMatterDocs;
+      } else {
+        list = rootMatterDocs.filter(d => (d.folder_path || "") === currentMatterPath);
+      }
+    }
+    return list.filter(d => {
       const matchSearch = docSearchTerm ? d.name.toLowerCase().includes(docSearchTerm.toLowerCase()) : true;
       const matchCategory = docCategoryFilter ? d.category === docCategoryFilter : true;
       return matchSearch && matchCategory;
     }).sort((a, b) => b.created_at_ms - a.created_at_ms);
+  })();
 
   const handleCompleteTask = async (taskId, e) => {
     e?.stopPropagation();
@@ -1784,9 +1844,13 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
         communication_type: c.communication_type,
         subject: subj,
         user: c.sender?.full_name || '—',
+        fromEmail: c.sender?.email || '',
         text: cleanText.slice(0, 280),
         fullBody: body,
         matter_id: c.matter_id,
+        to: c.to,
+        cc: c.cc,
+        bcc: c.bcc,
         repliesCount: c._count?.replies || 0,
         date: new Date(c.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }),
         icon: c.communication_type === 'email_log' 
@@ -2229,10 +2293,12 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault();
                         setDocumentsFolderFilter((prev) => (prev === folder ? null : folder));
+                        setMatterSubfolderPath([]);
                       }
                     }}
                     onClick={() => {
                       setDocumentsFolderFilter((prev) => (prev === folder ? null : folder));
+                      setMatterSubfolderPath([]);
                     }}
                     className={`p-5 rounded-2xl border transition-all cursor-pointer group shadow-lg ${documentsFolderFilter === folder
                         ? 'border-[#38bdf8] bg-[#0057c7]/10 ring-4 ring-[#0057c7]/20 shadow-[0_8px_30px_rgba(0,87,199,0.2)]'
@@ -2275,6 +2341,55 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
                     </div>
                   </div>
                 </div>
+
+                {/* Breadcrumbs for Matter subfolders */}
+                {documentsFolderFilter && (
+                  <div className="flex items-center gap-2 text-[11px] font-800 text-[#8a94a6] bg-white/[0.02] border border-white/5 px-4 py-2.5 rounded-xl uppercase tracking-wider mb-6">
+                    <span 
+                      className="hover:text-white cursor-pointer transition-colors"
+                      onClick={() => {
+                        setMatterSubfolderPath([]);
+                      }}
+                    >
+                      📁 {documentsFolderFilter}
+                    </span>
+                    {matterSubfolderPath.map((segment, idx) => (
+                      <React.Fragment key={idx}>
+                        <span className="text-white/20">/</span>
+                        <span 
+                          className="hover:text-white cursor-pointer transition-colors"
+                          onClick={() => {
+                            setMatterSubfolderPath(prev => prev.slice(0, idx + 1));
+                          }}
+                        >
+                          {segment}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+
+                {/* Matter subfolders grid */}
+                {matterSubfolders.length > 0 && (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+                    {matterSubfolders.map(sub => (
+                      <div
+                        key={sub.name}
+                        onClick={() => setMatterSubfolderPath(prev => [...prev, sub.name])}
+                        className="flex items-center gap-3 p-4 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/10 cursor-pointer transition-all group"
+                      >
+                        <span className="text-2xl text-[#f59e0b] group-hover:scale-115 transition-transform">
+                          📁
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <p className="text-[13px] font-800 text-white truncate leading-tight">{sub.name}</p>
+                          <p className="text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest mt-1">{sub.count} items</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
                 <Table headers={['Document Identity', 'Category', 'Origin / Author', 'Date Logged', '']}>
                   {docsInFolder.map(d => (
                     <Tr key={d.id}>
@@ -2446,13 +2561,43 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
                       <div className="flex-1 min-w-0">
                         <div className="flex justify-between items-start mb-1">
                           <h4 className="text-[15px] font-900 text-white truncate tracking-tight">{com.subject}</h4>
-                          <span className="text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest whitespace-nowrap opacity-60">{com.date}</span>
+                          <div className="flex items-center gap-3">
+                            <span className="text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest whitespace-nowrap opacity-60">{com.date}</span>
+                            {!isClient && (
+                              <>
+                                <button 
+                                  onClick={() => openModal('compose-email', {
+                                    id: com.id,
+                                    matterId: com.matter_id,
+                                    to: com.to,
+                                    cc: com.cc,
+                                    bcc: com.bcc,
+                                    subject: com.subject,
+                                    message: com.fullBody
+                                  })}
+                                  className="text-slate-400 hover:text-blue-400 text-[10px] font-900 uppercase tracking-widest transition-all cursor-pointer"
+                                >
+                                  Edit
+                                </button>
+                                <button 
+                                  onClick={() => setShowConfirmDelete(com.id)}
+                                  className="text-red-400/80 hover:text-red-400 text-[10px] font-900 uppercase tracking-widest transition-all cursor-pointer"
+                                >
+                                  Delete
+                                </button>
+                              </>
+                            )}
+                          </div>
                         </div>
                         {(() => {
                           const { cleanText, attachments } = parseBodyAttachments(com.fullBody || com.text || '');
                           return (
                             <>
-                              <p className="text-[13px] text-[#b8c2d1] mb-4 leading-relaxed font-500 opacity-90">{cleanText}</p>
+                              {cleanText.includes('<') && (cleanText.includes('</') || cleanText.includes('/>')) ? (
+                                <div dangerouslySetInnerHTML={{ __html: cleanText }} className="text-[13px] text-[#b8c2d1] mb-4 leading-relaxed font-500 opacity-90 communication-html-body" />
+                              ) : (
+                                <p className="text-[13px] text-[#b8c2d1] mb-4 leading-relaxed font-500 opacity-90">{cleanText}</p>
+                              )}
                               {attachments.length > 0 && (
                                 <div className="flex flex-wrap gap-2 mb-4">
                                   {attachments.map((att, attIdx) => (
@@ -3372,6 +3517,37 @@ export function CaseDetailPage({ caseId, navigate, toast, openModal, role: origi
           </div>
         </Modal>
       )}
+
+      {/* Custom Delete Confirmation Modal */}
+      {showConfirmDelete && (
+        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-[#121826] border border-white/10 rounded-3xl p-6 w-full max-w-[400px] shadow-2xl flex flex-col gap-4 text-center text-white">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-2">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </div>
+            <h3 className="text-[16px] font-800">Delete Transmission?</h3>
+            <p className="text-[13px] text-slate-400 leading-relaxed">
+              Are you sure you want to delete this communication record? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 mt-2">
+              <button
+                onClick={() => setShowConfirmDelete(null)}
+                className="flex-1 bg-white/5 hover:bg-white/10 text-white border border-white/10 text-[12px] font-700 py-2.5 rounded-xl transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDeleteCommunication(showConfirmDelete)}
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white text-[12px] font-700 py-2.5 rounded-xl transition-all shadow-md shadow-red-600/10"
+              >
+                Yes, delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -3782,6 +3958,7 @@ export function DocumentsPage({ toast, openModal, role = 'lawyer' }) {
   const isAdmin = role !== 'client';
   const [search, setSearch] = useState('');
   const [selectedFolder, setSelectedFolder] = useState(null);
+  const [currentPathSegments, setCurrentPathSegments] = useState([]);
   const [remoteDocs, setRemoteDocs] = useState([]);
   const [remoteFolders, setRemoteFolders] = useState([]);
   const [docLoading, setDocLoading] = useState(isAdmin);
@@ -3789,7 +3966,10 @@ export function DocumentsPage({ toast, openModal, role = 'lawyer' }) {
 
   const fetchData = useCallback(async () => {
     if (!isAdmin) return;
-    setDocLoading(true);
+    setRemoteDocs(prev => {
+      if (prev.length === 0) setDocLoading(true);
+      return prev;
+    });
     setDocError('');
     try {
       const [docRes, folderRes] = await Promise.all([
@@ -3827,12 +4007,44 @@ export function DocumentsPage({ toast, openModal, role = 'lawyer' }) {
     return buckets.map((name) => ({ name, count: by[name] || 0 }));
   })();
 
+  const rootDocs = remoteDocs.filter(d => {
+    if (!selectedFolder) return false;
+    return documentFolderBucket(d.category) === selectedFolder;
+  });
+
+  const currentPath = currentPathSegments.join('/');
+  const prefix = currentPath === "" ? "" : currentPath + "/";
+
+  // Subfolders at current level
+  const subfolders = (() => {
+    if (!selectedFolder || search) return [];
+    const names = [...new Set(
+      rootDocs
+        .map(d => d.folder_path || "")
+        .filter(p => p !== currentPath && p.startsWith(prefix))
+        .map(p => p.slice(prefix.length).split('/')[0])
+    )].filter(Boolean);
+
+    return names.map(name => {
+      const subPath = prefix + name;
+      const count = rootDocs.filter(d => {
+        const dp = d.folder_path || "";
+        return dp === subPath || dp.startsWith(subPath + '/');
+      }).length;
+      return { name, count };
+    });
+  })();
+
   const filtered = (() => {
-    return remoteDocs
-      .filter((d) => {
-        if (!selectedFolder) return true;
-        return documentFolderBucket(d.category) === selectedFolder;
-      })
+    let list = remoteDocs;
+    if (selectedFolder) {
+      if (search) {
+        list = rootDocs;
+      } else {
+        list = rootDocs.filter(d => (d.folder_path || "") === currentPath);
+      }
+    }
+    return list
       .map((d) => ({
         id: d.id,
         name: d.original_name,
@@ -3888,7 +4100,10 @@ export function DocumentsPage({ toast, openModal, role = 'lawyer' }) {
           {folders.map(f => (
             <div
               key={f.name}
-              onClick={() => setSelectedFolder((prev) => (prev === f.name ? null : f.name))}
+              onClick={() => {
+                setSelectedFolder((prev) => (prev === f.name ? null : f.name));
+                setCurrentPathSegments([]);
+              }}
               className={`flex flex-col items-center p-5 rounded-2xl border cursor-pointer transition-all group relative overflow-hidden ${selectedFolder === f.name
                   ? 'border-[#f59e0b] bg-[#f59e0b]/5 ring-1 ring-[#f59e0b]/50 shadow-[0_0_20px_rgba(245,158,11,0.1)]'
                   : 'border-white/5 bg-white/[0.03] hover:bg-white/[0.06] hover:border-white/10'
@@ -3924,6 +4139,54 @@ export function DocumentsPage({ toast, openModal, role = 'lawyer' }) {
             <SearchInput placeholder="Search within vault..." value={search} onChange={setSearch} />
           </div>
         </div>
+
+        {/* Breadcrumbs for global view subfolders */}
+        {selectedFolder && (
+          <div className="flex items-center gap-2 text-[11px] font-800 text-[#8a94a6] bg-white/[0.02] border border-white/5 px-4 py-2.5 rounded-xl uppercase tracking-wider mb-6">
+            <span 
+              className="hover:text-white cursor-pointer transition-colors"
+              onClick={() => {
+                setCurrentPathSegments([]);
+              }}
+            >
+              📁 {selectedFolder}
+            </span>
+            {currentPathSegments.map((segment, idx) => (
+              <React.Fragment key={idx}>
+                <span className="text-white/20">/</span>
+                <span 
+                  className="hover:text-white cursor-pointer transition-colors"
+                  onClick={() => {
+                    setCurrentPathSegments(prev => prev.slice(0, idx + 1));
+                  }}
+                >
+                  {segment}
+                </span>
+              </React.Fragment>
+            ))}
+          </div>
+        )}
+
+        {/* Global subfolders grid */}
+        {subfolders.length > 0 && (
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-4 mb-6">
+            {subfolders.map(sub => (
+              <div
+                key={sub.name}
+                onClick={() => setCurrentPathSegments(prev => [...prev, sub.name])}
+                className="flex items-center gap-3 p-4 rounded-xl border border-white/5 bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/10 cursor-pointer transition-all group"
+              >
+                <span className="text-2xl text-[#f59e0b] group-hover:scale-115 transition-transform">
+                  📁
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13px] font-800 text-white truncate leading-tight">{sub.name}</p>
+                  <p className="text-[10px] text-[#8a94a6] font-900 uppercase tracking-widest mt-1">{sub.count} items</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {filtered.length > 0 ? filtered.map(d => (
@@ -4347,6 +4610,7 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
   const [mailError, setMailError] = useState('');
   const [action, setAction] = useState(null); // 'reply' or 'forward'
   const [searchQuery, setSearchQuery] = useState('');
+  const [showConfirmDelete, setShowConfirmDelete] = useState(null);
 
   useEffect(() => {
     if (!isAdmin) return;
@@ -4360,15 +4624,21 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
         const rows = Array.isArray(res.data) ? res.data : [];
         const mapped = rows.map((c) => {
           const body = c.message_body || '';
+          const subj = c.subject || body.split('\n')[0].slice(0, 80) || String(c.communication_type || '').replace(/_/g, ' ');
           return {
             id: c.id,
             from: c.sender?.full_name || 'Unknown',
-            subject: body.split('\n')[0].slice(0, 80) || String(c.communication_type || '').replace(/_/g, ' '),
-            preview: body.slice(0, 120),
+            fromEmail: c.sender?.email || '',
+            subject: subj,
+            preview: subj || body.slice(0, 120),
             body,
             time: new Date(c.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }),
             read: true,
             matter_id: c.matter_id,
+            to: c.to,
+            cc: c.cc,
+            bcc: c.bcc,
+            communication_type: c.communication_type,
           };
         });
         setCommList(mapped);
@@ -4381,6 +4651,49 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
     })();
     return () => { cancelled = true; };
   }, [isAdmin]);
+
+  const handleDeleteCommunication = async (commId) => {
+    try {
+      await api.request(`/communications/${commId}`, {
+        method: 'DELETE'
+      });
+      toast('Communication deleted successfully', 'success');
+      setShowConfirmDelete(null);
+      
+      // Reload lists
+      const res = await api.communications.list({ limit: 200 });
+      const rows = Array.isArray(res.data) ? res.data : [];
+      const mapped = rows.map((c) => {
+        const body = c.message_body || '';
+        const subj = c.subject || body.split('\n')[0].slice(0, 80) || String(c.communication_type || '').replace(/_/g, ' ');
+        return {
+          id: c.id,
+          from: c.sender?.full_name || 'Unknown',
+          fromEmail: c.sender?.email || '',
+          subject: subj,
+          preview: subj || body.slice(0, 120),
+          body,
+          time: new Date(c.created_at).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }),
+          read: true,
+          matter_id: c.matter_id,
+          to: c.to,
+          cc: c.cc,
+          bcc: c.bcc,
+          communication_type: c.communication_type,
+        };
+      });
+      setCommList(mapped);
+      
+      if (selected?.id === commId) {
+        setSelected(window.innerWidth >= 1024 ? (mapped[0] || null) : null);
+      }
+
+      window.dispatchEvent(new CustomEvent('vktori:entities-changed'));
+    } catch (err) {
+      console.error(err);
+      toast('Failed to delete communication: ' + (err.response?.data?.message || err.message), 'error');
+    }
+  };
 
   const handleSend = async (e) => {
     e.preventDefault();
@@ -4482,7 +4795,41 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
                   </button>
                   <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
                     <h3 className="text-[18px] font-900 text-white tracking-tighter">{selected.subject}</h3>
-                    <div className="flex gap-2">
+                    <div className="flex gap-2 items-center flex-wrap">
+                      {isAdmin && (
+                        <>
+                          <button 
+                            onClick={() => openModal('compose-email', {
+                              id: selected.id,
+                              matterId: selected.matter_id,
+                              to: selected.to,
+                              cc: selected.cc,
+                              bcc: selected.bcc,
+                              subject: selected.subject,
+                              message: selected.body
+                            })} 
+                            className="h-9 px-3.5 rounded-xl text-[10px] font-900 uppercase tracking-widest bg-white/5 text-white hover:bg-white/10 border border-white/10 transition-all flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <svg className="w-3.5 h-3.5 text-white/60" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                            </svg>
+                            Edit
+                          </button>
+                          
+                          <button 
+                            onClick={() => setShowConfirmDelete(selected.id)}
+                            className="h-9 px-3.5 rounded-xl text-[10px] font-900 uppercase tracking-widest bg-red-950/20 text-red-400 hover:bg-red-900/30 border border-red-500/10 transition-all flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <svg className="w-3.5 h-3.5 text-red-400/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                              <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                            </svg>
+                            Delete
+                          </button>
+                          
+                          <div className="h-4 w-px bg-white/10 mx-1" />
+                        </>
+                      )}
+                      
                       <button onClick={() => setAction('reply')} className={`h-9 px-4 rounded-xl text-[10px] font-900 uppercase tracking-widest transition-all ${action === 'reply' ? 'bg-[#0057c7] text-white' : 'bg-white/5 text-white hover:bg-white/10 border border-white/10'}`}>Reply</button>
                       <button onClick={() => setAction('forward')} className={`h-9 px-4 rounded-xl text-[10px] font-900 uppercase tracking-widest transition-all ${action === 'forward' ? 'bg-[#0057c7] text-white' : 'bg-white/5 text-white hover:bg-white/10 border border-white/10'}`}>Forward</button>
                     </div>
@@ -4494,6 +4841,33 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
                       <p className="text-[10px] font-900 text-[#8a94a6] uppercase tracking-[0.2em] opacity-40">Verification Timestamp: {selected.time}</p>
                     </div>
                   </div>
+
+                  {(selected.communication_type === 'email_log' || selected.to) && (
+                    <div className="mt-4 p-4 bg-[#121826]/40 border border-white/5 rounded-2xl flex flex-col gap-2 text-[12px] text-white/70">
+                      <div className="flex items-center gap-2">
+                        <span className="w-14 text-white/30 font-850 uppercase tracking-widest text-[9px]">From:</span>
+                        <span className="font-600 text-white">{selected.from} {selected.fromEmail && `<${selected.fromEmail}>`}</span>
+                      </div>
+                      {selected.to && (
+                        <div className="flex items-center gap-2">
+                          <span className="w-14 text-white/30 font-850 uppercase tracking-widest text-[9px]">To:</span>
+                          <span className="font-600 text-white/95">{selected.to}</span>
+                        </div>
+                      )}
+                      {selected.cc && (
+                        <div className="flex items-center gap-2">
+                          <span className="w-14 text-white/30 font-850 uppercase tracking-widest text-[9px]">Cc:</span>
+                          <span className="font-600 text-white/90">{selected.cc}</span>
+                        </div>
+                      )}
+                      {selected.bcc && (
+                        <div className="flex items-center gap-2">
+                          <span className="w-14 text-white/30 font-850 uppercase tracking-widest text-[9px]">Bcc:</span>
+                          <span className="font-600 text-white/80">{selected.bcc}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex-1 overflow-y-auto p-8 space-y-6 bg-white/[0.01]">
@@ -4503,7 +4877,11 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
                       <div className="space-y-4">
                         <div className="bg-white/[0.03] p-8 rounded-[2rem] border border-white/5 shadow-2xl relative overflow-hidden group">
                           <div className="absolute top-0 right-0 w-32 h-32 bg-[#0057c7]/5 blur-3xl pointer-events-none group-hover:bg-[#0057c7]/10 transition-all duration-1000" />
-                          <p className="text-[14px] text-white/80 font-500 leading-relaxed whitespace-pre-line relative z-10">{cleanText}</p>
+                          {cleanText.includes('<') && (cleanText.includes('</') || cleanText.includes('/>')) ? (
+                            <div dangerouslySetInnerHTML={{ __html: cleanText }} className="text-[14px] text-white/80 leading-relaxed relative z-10 email-html-content" />
+                          ) : (
+                            <p className="text-[14px] text-white/80 font-500 leading-relaxed whitespace-pre-line relative z-10">{cleanText}</p>
+                          )}
                         </div>
                         {attachments.length > 0 && (
                           <div className="p-4 rounded-2xl border border-white/5 bg-white/[0.02]">
@@ -4579,6 +4957,37 @@ export function EmailPage({ toast, openModal, role = 'lawyer' }) {
           </div>
         </div>
       </Card>
+
+      {/* Custom Delete Confirmation Modal */}
+      {showConfirmDelete && (
+        <div className="fixed inset-0 z-[250] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-fade-in">
+          <div className="bg-[#121826] border border-white/10 rounded-3xl p-6 w-full max-w-[400px] shadow-2xl flex flex-col gap-4 text-center text-white">
+            <div className="w-12 h-12 rounded-full bg-red-500/10 text-red-400 flex items-center justify-center mx-auto mb-2">
+              <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+                <path strokeLinecap="round" strokeLinejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+              </svg>
+            </div>
+            <h3 className="text-[16px] font-800">Delete Transmission?</h3>
+            <p className="text-[13px] text-slate-400 leading-relaxed">
+              Are you sure you want to delete this communication record? This action cannot be undone.
+            </p>
+            <div className="flex gap-3 mt-2">
+              <button
+                onClick={() => setShowConfirmDelete(null)}
+                className="flex-1 bg-white/5 hover:bg-white/10 text-white border border-white/10 text-[12px] font-700 py-2.5 rounded-xl transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => handleDeleteCommunication(showConfirmDelete)}
+                className="flex-1 bg-red-600 hover:bg-red-500 text-white text-[12px] font-700 py-2.5 rounded-xl transition-all shadow-md shadow-red-600/10"
+              >
+                Yes, delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -5078,6 +5487,39 @@ export function SettingsPage({ toast }) {
 
   const integrationPlaceholder = () => toast('Integration API is not available.', 'info');
   
+  const [outlookConnected, setOutlookConnected] = useState(false);
+
+  useEffect(() => {
+    if (activeTab === 'Integrations') {
+      (async () => {
+        try {
+          const res = await api.calendar.getOutlookStatus();
+          setOutlookConnected(!!res.connected);
+        } catch (e) {
+          console.error('Failed to fetch Outlook connection status', e);
+        }
+      })();
+    }
+  }, [activeTab]);
+
+  const toggleOutlookSync = async () => {
+    try {
+      setLoading(true);
+      if (outlookConnected) {
+        await api.calendar.disconnectOutlook();
+        setOutlookConnected(false);
+        toast('Microsoft Outlook Calendar Disconnected', 'success');
+      } else {
+        const token = localStorage.getItem('vktori_token');
+        window.location.href = `${API_BASE_URL}/calendar/outlook/connect?token=${token}`;
+      }
+    } catch (err) {
+      toast(err.message || 'Failed to toggle Outlook sync', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const toggleTitanSync = async () => {
     try {
       setLoading(true);
@@ -5096,7 +5538,7 @@ export function SettingsPage({ toast }) {
     { title: 'Titan Calendar', subtitle: 'Bi-directional sync with Titan Calendar backend.', connected: !!settings.titan_sync_enabled, action: toggleTitanSync },
     { title: 'Titan Email', subtitle: 'Sync firm communications and calendars.', connected: true, action: integrationPlaceholder },
     { title: 'Zoom Video', subtitle: 'Automate hearing and consultation links.', connected: true, action: integrationPlaceholder },
-    { title: 'Microsoft Outlook', subtitle: 'Bi-directional calendar and task sync.', connected: false, action: integrationPlaceholder },
+    { title: 'Microsoft Outlook', subtitle: 'Bi-directional calendar and task sync.', connected: outlookConnected, action: toggleOutlookSync },
     { title: 'Microsoft Teams', subtitle: 'Internal firm collaboration and chat.', connected: false, action: integrationPlaceholder },
   ];
 
